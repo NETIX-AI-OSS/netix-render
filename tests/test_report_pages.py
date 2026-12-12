@@ -2,33 +2,10 @@ import pytest
 
 from netix_render.pages import compose_pages
 from netix_render.renderer import render_email, render_report
-from netix_render.schema import HeadlineDetailsSection
-from tests.support import load_document
+from netix_render.schema import AnalysisChart, AnalysisSeries
+from tests.support import load_document, multipage_document
 
-
-def multipage_document():
-    document = load_document("synthetic_daily")
-    detail = {
-        "headline_id": "H1",
-        "title": "Meter evidence needs verification",
-        "finding": "The energy meter is missing.",
-        "impact": "Utility assessment remains incomplete.",
-        "uncertainty": "The cause of missing readings has not been established.",
-        "checks": ["Check the meter connection."],
-        "action": "Restore telemetry and validate the reading.",
-        "owner": "MEP",
-        "evidence": [
-            {
-                "evidence_id": "E001",
-                "label": "Meter",
-                "observation": "Missing",
-                "context": "Snapshot",
-                "source": "tag:3",
-            }
-        ],
-    }
-    document.sections.append(HeadlineDetailsSection(kind="headline_details", items=[detail]))
-    return document
+pytestmark = pytest.mark.unit
 
 
 def test_pages_link_summary_to_details_and_preserve_supporting_sections():
@@ -108,15 +85,22 @@ def test_paged_evidence_observation_follows_the_document_direction(direction, ex
     assert document.model_dump() == before
 
 
-def test_details_escape_source_text_and_long_tables_continue_on_new_pages():
+def test_details_escape_source_text_and_tables_chunk_or_skip_when_empty():
     document = multipage_document()
     detail = document.sections[-1].items[0]
     detail.finding = "<script>alert('unsafe')</script>"
     table = next(s for s in document.sections if s.kind == "check_table")
     table.rows = [table.rows[0]] * 23
+    exceptions = next(s for s in document.sections if s.kind == "exceptions")
+    exceptions.rows = []
+    actions = next(s for s in document.sections if s.kind == "actions")
+    actions.rows = [actions.rows[0]] * 6
+
     pages = compose_pages(document)
-    chunks = [s for p in pages for s in p.sections if s.kind == "check_table"]
-    assert [len(s.rows) for s in chunks] == [10, 10, 3]
+    assert [len(s.rows) for p in pages for s in p.sections if s.kind == "check_table"] == [10, 10, 3]
+    assert [len(s.rows) for p in pages for s in p.sections if s.kind == "actions"] == [5, 1]
+    assert not any(s.kind == "exceptions" for p in pages for s in p.sections)
+
     html = render_report(document)
     assert "<script>" not in html and "&lt;script&gt;" in html
 
@@ -169,29 +153,31 @@ def test_community_layout_preserves_evidence_uncertainty_and_actions():
     assert document.model_dump() == before
 
 
-def test_community_cover_rejects_external_images_and_escapes_branding():
+@pytest.mark.parametrize("cover_image", ["data:image/jpeg;base64,YQ==", "data:image/png;base64,YQ=="])
+def test_community_cover_accepts_embedded_raster_and_escapes_branding(cover_image):
     document = multipage_document()
     document.meta.logo_line = "<script>brand</script>"
-    html = render_report(document, layout="community", cover_image="data:image/jpeg;base64,YQ==")
+    html = render_report(document, layout="community", cover_image=cover_image)
     assert "<script>brand</script>" not in html
     assert "&lt;script&gt;brand&lt;/script&gt;" in html
+    assert cover_image in html
+
+
+@pytest.mark.parametrize("cover_image", ["https://example.com/cover.jpg", "data:image/svg+xml;base64,YQ=="])
+def test_community_cover_rejects_external_and_non_raster_images(cover_image):
     with pytest.raises(ValueError, match="embedded"):
-        render_report(document, layout="community", cover_image="https://example.com/cover.jpg")
+        render_report(multipage_document(), layout="community", cover_image=cover_image)
 
 
 def test_community_layout_paginates_legacy_weekly_document_without_mutation():
     document = load_document("synthetic_weekly")
     before = document.model_dump()
     html = render_report(document, layout="community")
-    assert 'id="report-cover"' in html
-    assert 'id="report-page-1"' in html
-    assert 'id="report-page-2"' in html
+    assert 'id="report-cover"' in html and 'id="report-page-1"' in html and 'id="report-page-2"' in html
     assert document.model_dump() == before
 
 
 def test_hourly_chart_follows_the_detail_that_cites_its_evidence():
-    from netix_render.schema import AnalysisChart, AnalysisSeries
-
     document = multipage_document()
     detail = document.sections[-1].items[0]
     detail.title = "Pump 2 · Overnight load on Pump 2"
@@ -237,9 +223,18 @@ def test_community_asset_links_are_clickable_escaped_and_do_not_mutate_document(
     assert document.model_dump() == before
 
 
-def test_report_links_reject_executable_urls():
+@pytest.mark.parametrize(
+    "url",
+    [
+        "javascript:alert(1)",
+        "https:///missing-host",
+        "https://user:pass@viz.example.com/assets/3",
+        "https://viz.example.com/assets/3\ninjected",
+    ],
+)
+def test_report_links_reject_unsafe_or_malformed_urls(url):
     with pytest.raises(ValueError, match="HTTP"):
-        render_report(multipage_document(), source_links={"tag:3": [{"url": "javascript:alert(1)", "label": "Unsafe"}]})
+        render_report(multipage_document(), source_links={"tag:3": [{"url": url, "label": "Unsafe"}]})
 
 
 def test_action_source_links_reach_the_table_macro():

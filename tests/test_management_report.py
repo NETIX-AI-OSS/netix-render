@@ -3,10 +3,14 @@ import re
 import pytest
 from pydantic import ValidationError
 
+from netix_render.charts import analysis_svg
 from netix_render.management import management_pages
 from netix_render.management_locale import management_labels
-from netix_render.renderer import render_report
-from tests.test_report_pages import multipage_document
+from netix_render.renderer import evidence_text, render_report
+from netix_render.schema import AnalysisChart
+from tests.support import multipage_document
+
+pytestmark = pytest.mark.unit
 
 
 def context():
@@ -35,6 +39,16 @@ def test_management_layout_preserves_source_links_without_raw_identifiers():
     assert any(page.title == "Supporting measurements" for page in management_pages(document))
 
 
+def test_management_pages_route_hourly_evidence_to_plant_role():
+    document = multipage_document()
+    document.sections[-1].items[0].evidence[0].source = "data_query:hourly:tag:3"
+    pages = management_pages(document)
+    plant_pages = [page for page in pages if page.role == "plant"]
+    assert len(plant_pages) == 1
+    assert plant_pages[0].detail is not None and plant_pages[0].detail.headline_id == "H1"
+    assert not any(page.role == "reliability" for page in pages)
+
+
 def test_management_context_is_per_render_and_escaped():
     document = multipage_document()
     ctx = context()
@@ -42,8 +56,7 @@ def test_management_context_is_per_render_and_escaped():
     html = render_report(document, layout="community", management=ctx)
     assert "<script>unsafe" not in html
     assert "&lt;script&gt;unsafe" in html
-    standard = render_report(document)
-    assert "management-metrics" not in standard
+    assert "management-metrics" not in render_report(document)
 
 
 def test_management_context_bounds_metric_count():
@@ -94,16 +107,23 @@ def test_weekly_management_localizes_roles_and_renders_structured_comparison(lan
         assert sorted(re.findall(r"%\((\w+)\)s", text)) == sorted(re.findall(r"%\((\w+)\)s", source[key]))
 
 
-def test_complete_comparison_keeps_legacy_evidence_and_handles_zero_baseline():
-    document = multipage_document()
+@pytest.mark.parametrize(
+    ("comparison", "expected"),
+    [
+        ({"complete": True, "evidence": [{"observation": "Custom <baseline>"}]}, ("Custom &lt;baseline&gt;",)),
+        (
+            {"complete": True, "previous_count": 0, "change": 6, "change_pct": None},
+            ("6 this week, 0 last week, change +6.", "The previous baseline is zero."),
+        ),
+        ({"complete": True, "evidence": []}, ("previous-period comparison is unavailable",)),
+    ],
+)
+def test_complete_comparison_fallbacks_and_zero_baseline(comparison, expected):
     ctx = context()
-    ctx["comparison"] = {"complete": True, "evidence": [{"observation": "Custom <baseline>"}]}
-    assert "Custom &lt;baseline&gt;" in render_report(document, layout="community", management=ctx)
-
-    ctx["comparison"] = {"complete": True, "previous_count": 0, "change": 6, "change_pct": None}
-    html = render_report(document, layout="community", management=ctx)
-    assert "6 this week, 0 last week, change +6." in html
-    assert "The previous baseline is zero." in html
+    ctx["comparison"] = comparison
+    html = render_report(multipage_document(), layout="community", management=ctx)
+    for fragment in expected:
+        assert fragment in html
 
 
 def test_rtl_comparison_keeps_signed_changes_in_reading_order():
@@ -142,9 +162,6 @@ def test_action_without_model_source_resolves_exact_collected_asset():
 
 
 def test_daily_cycle_chart_highlights_validated_focus_index():
-    from netix_render.charts import analysis_svg
-    from netix_render.schema import AnalysisChart
-
     chart = AnalysisChart(
         kind="line",
         title="Measured profile",
@@ -160,11 +177,8 @@ def test_daily_cycle_chart_highlights_validated_focus_index():
         analysis_svg(chart)
 
 
-def test_management_chart_wraps_legends_and_preserves_standalone_svg_labels():
-    from netix_render.charts import analysis_svg
-    from netix_render.schema import AnalysisChart
-
-    chart = AnalysisChart(
+def test_management_chart_wraps_legends_and_omits_legend_for_ranked():
+    stacked = AnalysisChart(
         kind="stacked",
         title="События за неделю",
         unit="Аварии",
@@ -172,32 +186,44 @@ def test_management_chart_wraps_legends_and_preserves_standalone_svg_labels():
         series=[{"name": "Критические < A-12", "values": [10, 20], "color": "#196796"}],
         note="Показания",
     )
-    html = render_report(multipage_document(), layout="community", management=context(), analysis_charts=[chart])
+    html = render_report(multipage_document(), layout="community", management=context(), analysis_charts=[stacked])
     assert 'class="analysis-legend"' in html
     assert "<bdi>Критические &lt; A-12</bdi>" in html
     assert 'style="background-color:#196796"' in html
     svg = re.search(r'<svg class="chart" role="img" aria-label="События за неделю".*?</svg>', html)
     assert svg is not None
     assert re.findall(r'text-anchor="end"[^>]*>([^<]+)</text>', svg[0]) == ["0", "5", "10", "15", "20"]
-    assert "Критические &lt; A-12" in analysis_svg(chart)
-    assert "Критические &lt; A-12" not in analysis_svg(chart, show_legend=False)
+    assert "Критические &lt; A-12" in analysis_svg(stacked)
+    assert "Критические &lt; A-12" not in analysis_svg(stacked, show_legend=False)
+
+    ranked = AnalysisChart(
+        kind="ranked",
+        title="Top sources",
+        unit="events",
+        labels=["AHU-1"],
+        series=[{"name": "Events", "values": [12], "color": "#196796"}],
+        note="Ranked",
+    )
+    ranked_html = render_report(multipage_document(), layout="community", analysis_charts=[ranked])
+    assert 'aria-label="Top sources"' in ranked_html
+    assert 'class="analysis-legend"' not in ranked_html
 
 
-def test_evidence_precision_keeps_timestamps_and_original_document_intact():
-    from netix_render.renderer import evidence_text
-
-    assert evidence_text("-1.5295 kW · quality ok") == "-1.53 kW"
-    assert evidence_text("2026-10-04T17:18:31.337325Z") == "2026-10-04T17:18:31.337325Z"
-
-
-def test_composite_measurements_show_means_without_repeating_ranges():
-    from netix_render.renderer import evidence_text
-
-    source = "Room: Hourly mean readings: minimum 21.00, maximum 26.00, mean 24.00 Degrees Celsius. "
-    source += "Setpoint: Hourly mean readings: minimum 22.00, maximum 22.00, mean 22.00 Degrees Celsius."
-    result = evidence_text(source)
-    assert "mean 24.00 °C" in result and "mean 22.00 °C" in result
-    assert "minimum" not in result
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("-1.5295 Kilowatt · quality ok", "-1.53 kW"),
+        ("−2.3456 Degrees Celsius", "-2.35 °C"),
+        ("2026-10-04T17:18:31.337325Z", "2026-10-04T17:18:31.337325Z"),
+        (
+            "Room: Hourly mean readings: minimum 21.00, maximum 26.00, mean 24.00 Degrees Celsius. "
+            "Setpoint: Hourly mean readings: minimum 22.00, maximum 22.00, mean 22.00 Degrees Celsius.",
+            "Room: mean 24.00 °C. Setpoint: mean 22.00 °C.",
+        ),
+    ],
+)
+def test_evidence_text_formats_precision_units_and_composite_means(raw, expected):
+    assert evidence_text(raw) == expected
 
 
 @pytest.mark.parametrize("separator", [", ", " \u2014 "])
