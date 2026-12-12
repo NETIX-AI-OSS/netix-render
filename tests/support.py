@@ -5,7 +5,7 @@ import os
 from html.parser import HTMLParser
 from pathlib import Path
 
-from netix_render.schema import ReportDocument
+from netix_render.schema import HeadlineDetailsSection, ReportDocument
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 SNAPSHOTS_DIR = Path(__file__).resolve().parent / "snapshots"
@@ -19,6 +19,31 @@ def load_fixture_json(name: str) -> dict:
 
 def load_document(name: str) -> ReportDocument:
     return ReportDocument.model_validate(load_fixture_json(name))
+
+
+def multipage_document() -> ReportDocument:
+    document = load_document("synthetic_daily")
+    detail = {
+        "headline_id": "H1",
+        "title": "Meter evidence needs verification",
+        "finding": "The energy meter is missing.",
+        "impact": "Utility assessment remains incomplete.",
+        "uncertainty": "The cause of missing readings has not been established.",
+        "checks": ["Check the meter connection."],
+        "action": "Restore telemetry and validate the reading.",
+        "owner": "MEP",
+        "evidence": [
+            {
+                "evidence_id": "E001",
+                "label": "Meter",
+                "observation": "Missing",
+                "context": "Snapshot",
+                "source": "tag:3",
+            }
+        ],
+    }
+    document.sections.append(HeadlineDetailsSection.model_validate({"kind": "headline_details", "items": [detail]}))
+    return document
 
 
 def assert_matches_snapshot(name: str, content: str) -> None:
