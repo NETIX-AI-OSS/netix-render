@@ -8,7 +8,7 @@ and exposed as `documents.*` MCP tools by ml-engine.
 
 - **Report documents** (`netix_render.render_report` / `render_email`): the `ReportDocument`
   contract extracted from ml-engine's report engine: discriminated-union sections (banner,
-  kpi_grid, check_table, exceptions, trend_pair, ai_insight, actions, data_table, twocol,
+  kpi_grid, check_table, exceptions, trend_pair, ai_insight, headline_details, actions, data_table, twocol,
   hbar_chart, rings, footer) rendered to a web page or an email-safe inlined variant.
 - **Transactional email** (`netix_render.render_email_template`): registered templates
   (`otp_code`, `report_ready`, `entity_event`, `staff_alert`, `report_pack`, `alarm_notice`,
@@ -37,7 +37,8 @@ Every render is deterministic: validation happens against the template's contrac
 from caller-supplied data.
 
 The `v0.1.4` tag accepts `en`, `ar` and `es`. The `v0.1.5` tag adds `fr`, `nl` and `de`, link
-validation and the `offline_daily_report` template. This revision adds Russian email chrome.
+validation and the `offline_daily_report` template. Russian (`ru`) email chrome is on
+`main` only; the `v0.1.6` tag does not accept it.
 
 `v0.1.6` adds Connectivity v2 to the offline emails:
 
