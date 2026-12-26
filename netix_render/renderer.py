@@ -52,7 +52,6 @@ def _sparkline(chart: TrendChart, wide: bool, language: str, direction: str) -> 
     return Markup(
         charts.sparkline_svg(
             chart.series,
-            chart.unit,
             highlight_last=chart.highlight_last,
             width=width,
             height=height,
@@ -70,7 +69,7 @@ def _hbar(section: HBarChartSection) -> Markup:
 
 
 def _analysis(chart: AnalysisChart, wide: bool = False, *, count_axis: bool = False) -> Markup:
-    svg = charts.analysis_svg(chart, wide=wide, show_legend=False, count_axis=count_axis)
+    svg = charts.analysis_svg(chart, wide=wide, count_axis=count_axis)
     if chart.kind == "ranked":
         return Markup(svg)
     legend = "".join(

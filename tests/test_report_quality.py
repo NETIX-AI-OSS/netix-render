@@ -50,7 +50,7 @@ def test_empty_sections_have_no_table_headers():
 
 
 def test_signed_chart_bars_stay_inside_the_plot():
-    svg = sparkline_svg([TrendPoint(label="A", value=-10), TrendPoint(label="B", value=10)], "kW")
+    svg = sparkline_svg([TrendPoint(label="A", value=-10), TrendPoint(label="B", value=10)])
     root = ElementTree.fromstring(svg)
     bars = root.findall("{http://www.w3.org/2000/svg}rect")
     assert len(bars) == 2

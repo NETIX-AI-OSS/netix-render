@@ -39,7 +39,6 @@ def value_caption(value: float, decimals: int) -> str:
 
 def sparkline_svg(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
     series: list[TrendPoint],
-    _unit: str,
     highlight_last: bool = True,
     width: int = 330,
     height: int = 126,
@@ -144,14 +143,14 @@ def ring_svg(item: RingItem) -> str:
     )
 
 
-def analysis_svg(chart, wide: bool = False, *, show_legend: bool = True, count_axis: bool = False) -> str:
-    """Axes, readable legends and gap-preserving lines for weekly diagnostics."""
+def analysis_svg(chart, wide: bool = False, *, count_axis: bool = False) -> str:
+    """Axes, bars and gap-preserving lines for weekly diagnostics; the caller renders the series legend."""
     if any(len(series.values) != len(chart.labels) for series in chart.series):
         raise ValueError("Analysis chart labels and series must have equal lengths")
     if chart.kind == "ranked":
         return _ranked_analysis(chart)
     width, height = (640, 175) if wide else (360, 210)
-    left, top, right, bottom = 38, 30 if show_legend else 10, width - 10, height - 43
+    left, top, right, bottom = 38, 10, width - 10, height - 43
     maximum = (
         max(
             (
@@ -239,11 +238,6 @@ def analysis_svg(chart, wide: bool = False, *, show_legend: bool = True, count_a
                         f'<path d="{" ".join(segment)}" fill="none" stroke="{escape(series.color)}" '
                         f'stroke-width="2.5" />'
                     )
-    if show_legend:
-        for i, series in enumerate(chart.series):
-            x = left + i * (150 if len(chart.series) <= 2 else 100)
-            parts.append(f'<rect x="{x}" y="9" width="14" height="8" fill="{escape(series.color)}" />')
-            parts.append(f'<text x="{x + 20}" y="17" font-size="12" fill="#303234">{escape(series.name)}</text>')
     parts.append(
         f'<text x="{left}" y="{height - 8}" direction="ltr" font-size="11" fill="#668398">'
         f"{escape(chart.unit)}</text></svg>"
