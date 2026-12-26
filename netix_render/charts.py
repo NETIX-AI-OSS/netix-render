@@ -37,15 +37,15 @@ def value_caption(value: float, decimals: int) -> str:
     return f"{value:.{decimals}f}"
 
 
-def sparkline_svg(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
+def sparkline_svg(  # pylint: disable=too-many-arguments,too-many-locals
     series: list[TrendPoint],
+    *,
     highlight_last: bool = True,
     width: int = 330,
     height: int = 126,
     color: str = "#2e5bd7",
     highlight_color: str = "#dd4257",
     decimals: int = 2,
-    *,
     language: str = "en",
     direction: str = "ltr",
 ) -> str:

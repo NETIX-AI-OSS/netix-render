@@ -54,6 +54,11 @@ validation and the `offline_daily_report` template. Russian (`ru`) email chrome 
 - Both follow the connectivity colour rule (`color.connectivity` tokens): online is neutral grey with a hollow
   circle, degraded is amber with a triangle, offline is red with an octagon, and every status also carries its word.
 
+On `main` only, after `v0.1.6`: code that imports the internal helpers in `netix_render/charts.py` directly must
+adapt. `sparkline_svg` no longer takes a unit, and its options are keyword-only. `analysis_svg` no longer takes
+`show_legend` or draws a legend inside the SVG; the caller renders it. Output of `render_report` and `render_email` is
+unchanged.
+
 ## Design tokens
 
 `netix_render/tokens.json` is the single brand source, derived from

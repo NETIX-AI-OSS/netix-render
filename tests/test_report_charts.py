@@ -33,6 +33,11 @@ def test_sparkline_bars_scaling_and_last_bar_highlight():
         assert f">{point.value:.2f}</text>" in svg
 
 
+def test_sparkline_rejects_a_leftover_positional_unit():
+    with pytest.raises(TypeError):
+        sparkline_svg(ENERGY_SERIES, "MWh")
+
+
 def test_sparkline_without_highlight_keeps_uniform_bars():
     svg = sparkline_svg(ENERGY_SERIES, highlight_last=False)
     assert svg.count('opacity="0.55"') == 7
