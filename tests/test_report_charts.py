@@ -19,7 +19,7 @@ ENERGY_SERIES = [
 
 
 def test_sparkline_bars_scaling_and_last_bar_highlight():
-    svg = sparkline_svg(ENERGY_SERIES, "MWh")
+    svg = sparkline_svg(ENERGY_SERIES)
     assert svg.startswith('<svg class="chart" width="100%" viewBox="0 0 330 126"')
     rects = [chunk for chunk in svg.split("<rect")[1:]]
     assert len(rects) == 7
@@ -33,30 +33,35 @@ def test_sparkline_bars_scaling_and_last_bar_highlight():
         assert f">{point.value:.2f}</text>" in svg
 
 
+def test_sparkline_rejects_a_leftover_positional_unit():
+    with pytest.raises(TypeError):
+        sparkline_svg(ENERGY_SERIES, "MWh")
+
+
 def test_sparkline_without_highlight_keeps_uniform_bars():
-    svg = sparkline_svg(ENERGY_SERIES, "MWh", highlight_last=False)
+    svg = sparkline_svg(ENERGY_SERIES, highlight_last=False)
     assert svg.count('opacity="0.55"') == 7
     assert "#dd4257" not in svg
 
 
 def test_sparkline_handles_nulls_all_null_and_single_point():
     svg = sparkline_svg(
-        [TrendPoint(label="Mon", value=1.0), TrendPoint(label="Tue"), TrendPoint(label="Wed", value=2.0)], "MWh"
+        [TrendPoint(label="Mon", value=1.0), TrendPoint(label="Tue"), TrendPoint(label="Wed", value=2.0)]
     )
     assert svg.count("<rect") == 2 and ">N/A</text>" in svg and ">Tue</text>" in svg
 
-    empty = sparkline_svg([TrendPoint(label="Mon"), TrendPoint(label="Tue")], "MWh")
+    empty = sparkline_svg([TrendPoint(label="Mon"), TrendPoint(label="Tue")])
     assert empty.count("<rect") == 0 and empty.count(">N/A</text>") == 2
 
-    single = sparkline_svg([TrendPoint(label="Mon", value=3.0)], "MWh")
+    single = sparkline_svg([TrendPoint(label="Mon", value=3.0)])
     assert single.count("<rect") == 1
 
 
 def test_sparkline_wide_layout_decimals_and_escaping():
-    svg = sparkline_svg(ENERGY_SERIES[:6], "MWh", width=640, height=136, decimals=1)
+    svg = sparkline_svg(ENERGY_SERIES[:6], width=640, height=136, decimals=1)
     assert 'viewBox="0 0 640 136"' in svg and 'width="62"' in svg and ">2.0</text>" in svg
 
-    escaped = sparkline_svg([TrendPoint(label="<b>Mon</b>", value=1.0)], "MWh")
+    escaped = sparkline_svg([TrendPoint(label="<b>Mon</b>", value=1.0)])
     assert "<b>" not in escaped and "&lt;b&gt;Mon&lt;/b&gt;" in escaped
 
 
@@ -108,7 +113,7 @@ def test_analysis_line_keeps_missing_hours_as_gaps_and_escapes_labels():
     svg = analysis_svg(chart)
     assert "<path " not in svg
     assert svg.count("<circle ") == 2
-    assert "Pump &lt;A&gt;" in svg and "&lt;power&gt;" in svg
+    assert "&lt;power&gt;" in svg
 
 
 def test_analysis_ranked_renders_bars_missing_values_and_escapes():
@@ -139,7 +144,7 @@ def test_analysis_stacked_skips_null_cells_and_thins_wide_axis_labels():
         series=[{"name": "Info", "values": values, "color": "#196796"}],
         note="",
     )
-    svg = analysis_svg(chart, wide=True, show_legend=False)
+    svg = analysis_svg(chart, wide=True)
     assert 'viewBox="0 0 640 175"' in svg
     assert svg.count("<rect ") == 13
     assert ">H00</text>" in svg and ">H01</text>" not in svg and ">H02</text>" in svg

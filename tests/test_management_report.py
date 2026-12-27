@@ -193,8 +193,7 @@ def test_management_chart_wraps_legends_and_omits_legend_for_ranked():
     svg = re.search(r'<svg class="chart" role="img" aria-label="События за неделю".*?</svg>', html)
     assert svg is not None
     assert re.findall(r'text-anchor="end"[^>]*>([^<]+)</text>', svg[0]) == ["0", "5", "10", "15", "20"]
-    assert "Критические &lt; A-12" in analysis_svg(stacked)
-    assert "Критические &lt; A-12" not in analysis_svg(stacked, show_legend=False)
+    assert "Критические &lt; A-12" not in analysis_svg(stacked)
 
     ranked = AnalysisChart(
         kind="ranked",
