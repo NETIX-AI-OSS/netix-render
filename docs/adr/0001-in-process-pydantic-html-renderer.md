@@ -14,7 +14,7 @@ Python backend services generate transactional emails and structured facility re
 
 - Callers get deterministic HTML/email output in-process with zero network hops, zero sidecar lifecycle, and strict schema validation before rendering.
 - Never hand-edit `netix_render/tokens.json` out of band; keep it synchronized with the upstream design-token source of truth.
-- Formatting rules such as rounding SLA percentages down (`_percent_text`) live centrally in the schema layer so every email and document follows the same contract.
+- Email formatting rules such as rounding SLA percentages down (`_percent_text` in `netix_render/email/schema.py`) live in the transactional email availability/SLA models rather than being reimplemented per caller.
 - Trade-off: HTML/CSS templates must remain compatible with Python PDF/email engines rather than relying on client-side JavaScript rendering.
 
 ## Considered
