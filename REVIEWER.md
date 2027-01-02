@@ -1,7 +1,7 @@
 # Review guide: netix-render
 
 ## What this is
-Public (AGPL) Python 3.14 library that turns validated data into HTML: brand tokens, the
+Public (AGPL) Python 3.15 library that turns validated data into HTML: brand tokens, the
 `ReportDocument` report renderer (web page and email-inlined variants) and the registered
 transactional email templates with plain-text alternatives, in seven locales with RTL for
 Arabic. Rendering runs in-process inside report-engine, ml-engine and notification-service,

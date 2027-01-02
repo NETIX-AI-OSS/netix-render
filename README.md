@@ -40,6 +40,8 @@ The `v0.1.4` tag accepts `en`, `ar` and `es`. The `v0.1.5` tag adds `fr`, `nl` a
 validation and the `offline_daily_report` template. Russian (`ru`) email chrome is on
 `main` only; the `v0.1.6` tag does not accept it.
 
+`main` needs Python 3.15 or newer, and so will the next tag. Tags up to `v0.1.6` work on Python 3.14.
+
 `v0.1.6` adds Connectivity v2 to the offline emails:
 
 - `offline_daily_report` accepts optional `subject_line`, `all_clear`, `changes`, `incidents` (at most 20),
