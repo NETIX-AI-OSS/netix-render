@@ -37,10 +37,10 @@ Every render is deterministic: validation happens against the template's contrac
 from caller-supplied data.
 
 The `v0.1.4` tag accepts `en`, `ar` and `es`. The `v0.1.5` tag adds `fr`, `nl` and `de`, link
-validation and the `offline_daily_report` template. Russian (`ru`) email chrome is on
-`main` only; the `v0.1.6` tag does not accept it.
+validation and the `offline_daily_report` template. The `v0.2.0` tag adds Russian (`ru`) email
+chrome; tags up to `v0.1.6` do not accept it.
 
-`main` needs Python 3.15 or newer, and so will the next tag. Tags up to `v0.1.6` work on Python 3.14.
+`v0.2.0` requires Python 3.15 or newer; tags up to `v0.1.6` work on Python 3.14.
 
 `v0.1.6` adds Connectivity v2 to the offline emails:
 
@@ -56,10 +56,10 @@ validation and the `offline_daily_report` template. Russian (`ru`) email chrome 
 - Both follow the connectivity colour rule (`color.connectivity` tokens): online is neutral grey with a hollow
   circle, degraded is amber with a triangle, offline is red with an octagon, and every status also carries its word.
 
-On `main` only, after `v0.1.6`: code that imports the internal helpers in `netix_render/charts.py` directly must
-adapt. `sparkline_svg` no longer takes a unit, and its options are keyword-only. `analysis_svg` no longer takes
-`show_legend` or draws a legend inside the SVG; the caller renders it. Output of `render_report` and `render_email` is
-unchanged.
+`v0.2.0` also changes the internal helpers in `netix_render/charts.py` for callers that import them directly:
+`sparkline_svg` no longer takes a unit, and its options are keyword-only; `analysis_svg` no longer takes
+`show_legend` or draws a legend inside the SVG (the caller renders it). Output of `render_report` and `render_email`
+is unchanged.
 
 ## Design tokens
 
